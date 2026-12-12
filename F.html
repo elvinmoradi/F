@@ -15,6 +15,33 @@
   src:url(https://cdn.jsdelivr.net/fontsource/fonts/estedad:vf@5.3.0/arabic-wght-normal.woff2) format('woff2');
   unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
 :root{--font:'Estedad Variable',Estedad,Vazirmatn,Tahoma,sans-serif}
+
+/* ---------- Smooth performance pass: same black/gold glass look ---------- */
+/* Avoid unnecessary layout/paint work while keeping the glass highlights. */
+.glass,.meter,.cd,.stat,.prize,.opt,.chip,.hitem,.review details.rv,.qhead,.actionbar{
+  contain:paint;
+}
+/* Reduce expensive blur only on compact/touch screens; translucency and borders remain. */
+@media (max-width:760px), (hover:none){
+  .glass,.meter,.cd,.stat,.prize,.opt,.chip,.hitem,.review details.rv,.qhead,.actionbar,
+  .pill,.badge,.notice,.field input,.field select,.field textarea,.pwd button,.switch input{
+    -webkit-backdrop-filter:blur(12px) saturate(135%);
+    backdrop-filter:blur(12px) saturate(135%);
+  }
+  input,select,textarea{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .modal{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .modal .box{-webkit-backdrop-filter:blur(16px) saturate(135%);backdrop-filter:blur(16px) saturate(135%)}
+  #toasts .toast{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .bg .orb{animation:none!important;opacity:.55}
+  .hero h1{animation:none}
+  .emblem::before{animation-duration:18s;filter:none}
+  .ring .prg,.ring .progress{filter:none}
+}
+/* Keep animations responsive to the operating system's motion preference. */
+@media(prefers-reduced-motion:reduce){
+  .bg .orb,.emblem::before,.hero h1,.pbar .fill{animation:none!important}
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -1008,7 +1035,7 @@ function renderQuestion(r){
   showSave(r.locked?(r.selected_option!=null?'saved':'locked'):(r.selected_option!=null?'saved':''));
   const card=$('qCard');card.style.animation='none';void card.offsetWidth;card.style.animation='rise .55s var(--ease) both';
   updateMap();updateButtons();
-  clearInterval(S.timer);S.tickSec=-1;tick();S.timer=setInterval(tick,200);
+  clearInterval(S.timer);S.tickSec=-1;tick();S.timer=setInterval(tick,500);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function showSave(kind){
@@ -1254,10 +1281,20 @@ $('btnForget').onclick=async()=>{
 document.querySelectorAll('[data-eye]').forEach(b=>b.addEventListener('click',()=>{
   const i=$(b.dataset.eye);i.type=i.type==='password'?'text':'password';
 }));
-if(window.matchMedia&&matchMedia('(hover:hover)').matches){
+/* نور دنبال‌کننده موس: حداکثر یک بار در هر فریم، برای جلوگیری از فشار رویدادهای pointermove */
+if(window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches){
+  let glowFrame=0,glowEvent=null;
   document.addEventListener('pointermove',e=>{
-    const c=e.target.closest&&e.target.closest('.glass');if(!c)return;
-    const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px');
+    glowEvent=e;
+    if(glowFrame)return;
+    glowFrame=requestAnimationFrame(()=>{
+      glowFrame=0;
+      const ev=glowEvent,c=ev&&ev.target.closest&&ev.target.closest('.glass');
+      if(!c)return;
+      const r=c.getBoundingClientRect();
+      c.style.setProperty('--mx',(ev.clientX-r.left)+'px');
+      c.style.setProperty('--my',(ev.clientY-r.top)+'px');
+    });
   },{passive:true});
 }
 
